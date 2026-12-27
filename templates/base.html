@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="FOREGRADE — an educational student analytics and machine learning project.">
+    <title>{% block title %}FOREGRADE{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        (function () {
+            try {
+                var theme = localStorage.getItem("foregrade-theme");
+                document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
+            } catch (e) {
+                document.documentElement.dataset.theme = "light";
+            }
+        })();
+    </script>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="site-header">
+        <div class="nav-shell">
+            <a class="brand" href="{{ url_for('home') }}" aria-label="FOREGRADE home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" role="img">
+                        <path d="M5 18V9.5L12 5l7 4.5V18M8 18v-5h8v5M3 21h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+                <span>FORE<span>GRADE</span></span>
+            </a>
+
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+                <span></span><span></span><span></span>
+                <span class="sr-only">Toggle navigation</span>
+            </button>
+
+            <nav class="primary-nav" id="primary-nav" aria-label="Primary navigation">
+                <a href="{{ url_for('home') }}#overview">Overview</a>
+                <a href="{{ url_for('home') }}#features">Platform</a>
+                <a href="{{ url_for('home') }}#preview">Dashboard</a>
+                <a href="{{ url_for('home') }}#about">About</a>
+            </nav>
+
+            <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch theme">
+                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.1A8.5 8.5 0 118.9 4a7 7 0 0011.1 11.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </button>
+            <a class="nav-action" href="{{ url_for('home') }}#preview">View preview <span aria-hidden="true">→</span></a>
+        </div>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-shell">
+            <div class="footer-brand">
+                <a class="brand brand-footer" href="{{ url_for('home') }}">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M5 18V9.5L12 5l7 4.5V18M8 18v-5h8v5M3 21h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span>FORE<span>GRADE</span></span>
+                </a>
+                <p>Student analytics for responsible educational exploration.</p>
+            </div>
+            <div class="footer-links">
+                <a href="{{ url_for('home') }}#features">Platform</a>
+                <a href="{{ url_for('home') }}#preview">Dashboard preview</a>
+                <a href="{{ url_for('home') }}#about">About the project</a>
+            </div>
+            <div class="footer-meta">
+                <strong>Educational use only</strong>
+                <span>Project interface · not a live decision system</span>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>© {{ 2026 }} FOREGRADE</span>
+            <span>Designed for learning and academic exploration</span>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

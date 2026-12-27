@@ -1,0 +1,56 @@
+{
+    "project": "FOREGRADE",
+    "target": "G3",
+    "prediction_type": "regression",
+    "excluded_columns": [
+        "G1",
+        "G2"
+    ],
+    "selected_model": "Random Forest",
+    "random_state": 42,
+    "training_records": 316,
+    "testing_records": 79,
+    "input_features": 30,
+    "cross_validation": [
+        {
+            "Model": "Dummy Regressor",
+            "CV MAE": 3.4028651224982744,
+            "CV RMSE": 4.563457898973525,
+            "CV R2": -0.03502320134255514
+        },
+        {
+            "Model": "Linear Regression",
+            "CV MAE": 3.5226767187628325,
+            "CV RMSE": 4.607035358217457,
+            "CV R2": -0.09238794106516243
+        },
+        {
+            "Model": "Ridge Regression",
+            "CV MAE": 3.5057408617297297,
+            "CV RMSE": 4.58394020009718,
+            "CV R2": -0.08011503559271568
+        },
+        {
+            "Model": "Decision Tree",
+            "CV MAE": 3.2016630557618404,
+            "CV RMSE": 4.350294701657522,
+            "CV R2": 0.018902842328139925
+        },
+        {
+            "Model": "Random Forest",
+            "CV MAE": 2.9395669968754783,
+            "CV RMSE": 3.931433533453275,
+            "CV R2": 0.20766459240377538
+        }
+    ],
+    "test_metrics": {
+        "MAE": 3.034815257000384,
+        "RMSE": 3.808368715471638,
+        "R2": 0.2926779400518279
+    },
+    "baseline_test_metrics": {
+        "MAE": 3.64585002403461,
+        "RMSE": 4.550180652162387,
+        "R2": -0.009709643515769084
+    }
+}
