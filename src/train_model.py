@@ -19,7 +19,7 @@ from src.data_processing import DEFAULT_LEAKAGE_COLUMNS, DEFAULT_TARGET_COLUMN, 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET_PATH = PROJECT_ROOT / "data" / "student-mat.csv"
-DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "foregrade_student_model.joblib"
+DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "foregrade_best_model.joblib"
 RANDOM_STATE = 42
 
 

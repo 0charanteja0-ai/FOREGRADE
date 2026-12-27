@@ -1,9 +1,10 @@
 # FOREGRADE
 
 FOREGRADE is an educational student-performance analytics application. The
-approved frontend is a design prototype; this repository's current Python
-foundation provides application routes and dataset/data-processing utilities.
-It does not contain a trained model or live prediction feature.
+approved frontend is a design prototype and is not yet connected to the
+prediction endpoint. The Flask prediction backend is implemented and provides
+application routes, dataset/data-processing utilities, EDA, and a prediction
+backend for the trained Stage 4 Random Forest pipeline.
 
 ## Installation
 
@@ -22,8 +23,63 @@ Run the Flask application:
 python app.py
 ```
 
-The application is available at `http://127.0.0.1:5000/` and provides
-`/health`.
+The application is available at `http://127.0.0.1:5000/` and provides `/`,
+`/health`, and `POST /predict`.
+
+## Prediction endpoint
+
+`POST /predict` accepts a JSON object containing exactly the following 30
+features, in any object-key order:
+
+```text
+school, sex, age, address, famsize, Pstatus, Medu, Fedu, Mjob, Fjob, reason,
+guardian, traveltime, studytime, failures, schoolsup, famsup, paid,
+activities, nursery, higher, internet, romantic, famrel, freetime, goout,
+Dalc, Walc, health, absences
+```
+
+`G1`, `G2`, and `G3` must not be supplied. They are excluded from prediction
+input; `G3` is the numerical regression target.
+
+For valid input, the endpoint returns a numerical G3 estimate:
+
+```json
+{"prediction": 12.5}
+```
+
+Invalid schemas or values return appropriate 400 responses. Missing/unavailable
+model files return 503 responses. Unexpected prediction failures return 500
+responses.
+
+## Trained model artifact
+
+The trained complete Scikit-learn Pipeline is located at:
+
+```text
+models/foregrade_best_model.joblib
+```
+
+The file must be provided locally and must not be assumed to be loadable on
+every Windows workstation. Windows Application Control may block Scikit-learn
+compiled extensions; this project does not disable or bypass those security
+controls. Real local inference requires a compatible permitted runtime and
+successful loading of the artifact.
+
+The training environment recorded for the validated Colab model was Python
+3.13.18 with NumPy 2.4.6, Pandas 2.2.3, SciPy 1.16.3, Scikit-learn 1.6.1,
+and Joblib 1.6.0.
+
+The held-out test metrics recorded for the selected Random Forest Regressor
+were:
+
+- MAE: 3.034815257000384
+- RMSE: 3.808368715471638
+- R²: 0.2926779400518279
+
+Mock-based prediction and application tests verify backend validation,
+routing, and error handling. They do **not** load or validate real model
+inference. Real `.joblib` loading and sample prediction must be tested separately
+in a compatible environment permitted to execute the required binaries.
 
 ## Tests
 
@@ -38,9 +94,8 @@ does not contain identifiable real student records.
 
 ## UCI Student Performance dataset
 
-FOREGRADE plans to use the UCI Machine Learning Repository's
+FOREGRADE uses the UCI Machine Learning Repository's
 [Student Performance dataset](https://archive.ics.uci.edu/dataset/320/student+performance).
-Start with the Mathematics subject CSV, `student-mat.csv`.
 
 The official archive URL is:
 
