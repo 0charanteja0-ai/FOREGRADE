@@ -1,0 +1,210 @@
+name: Verify FOREGRADE trained model
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-model:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13.4
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13.4"
+
+      - name: Install requirements
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -r requirements.txt
+
+      - name: Verify environment, model, and Flask endpoint
+        run: |
+          python <<'PY'
+          import importlib.metadata
+          import math
+          import platform
+          import re
+          import sys
+          from pathlib import Path
+
+          import joblib
+          import numpy as np
+          import pandas as pd
+          import scipy
+          import sklearn
+
+          from app import create_app
+          from src.prediction import FEATURE_COLUMNS, build_prediction_frame
+
+          print(f"Python executable: {sys.executable}")
+          print(f"Python version: {platform.python_version()}")
+          print(f"NumPy: {np.__version__}")
+          print(f"Pandas: {pd.__version__}")
+          print(f"SciPy: {scipy.__version__}")
+          print(f"scikit-learn: {sklearn.__version__}")
+          print(f"joblib: {importlib.metadata.version('joblib')}")
+
+          if sys.version_info[:3] != (3, 13, 4):
+              raise AssertionError(
+                  f"Expected Python 3.13.4, found {platform.python_version()}"
+              )
+
+          def normalize(name):
+              return re.sub(r"[-_.]+", "-", name).lower()
+
+          def pinned_requirements(path):
+              result = {}
+              for raw_line in path.read_text(encoding="utf-8").splitlines():
+                  line = raw_line.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  if "==" not in line:
+                      raise AssertionError(f"Unsupported requirements entry: {line}")
+                  name, version = line.split("==", 1)
+                  result[normalize(name)] = version
+              return result
+
+          installed = {}
+          for distribution in importlib.metadata.distributions():
+              name = distribution.metadata.get("Name")
+              if name:
+                  installed.setdefault(normalize(name), distribution.version)
+
+          for name, expected in pinned_requirements(Path("requirements.txt")).items():
+              actual = installed.get(name)
+              if actual is None:
+                  raise AssertionError(f"Required distribution is not installed: {name}")
+              if actual != expected:
+                  raise AssertionError(
+                      f"Version mismatch for {name}: expected {expected}, found {actual}"
+                  )
+
+          print("All distributions from requirements.txt match their pinned versions.")
+
+          from sklearn import __version__ as sklearn_version
+          print(f"scikit-learn import succeeded: {sklearn_version}")
+
+          model_path = Path("models/foregrade_best_model.joblib")
+          if not model_path.is_file():
+              raise AssertionError(f"Model file not found: {model_path}")
+          if model_path.stat().st_size == 0:
+              raise AssertionError(f"Model file is empty: {model_path}")
+
+          model = joblib.load(model_path)
+          if not callable(getattr(model, "predict", None)):
+              raise AssertionError("Loaded model does not provide predict()")
+
+          if len(FEATURE_COLUMNS) != 30:
+              raise AssertionError(
+                  f"Expected 30 FEATURE_COLUMNS, found {len(FEATURE_COLUMNS)}"
+              )
+
+          payload = {
+              "school": "GP",
+              "sex": "F",
+              "age": 17,
+              "address": "U",
+              "famsize": "GT3",
+              "Pstatus": "T",
+              "Medu": 4,
+              "Fedu": 4,
+              "Mjob": "other",
+              "Fjob": "teacher",
+              "reason": "course",
+              "guardian": "mother",
+              "traveltime": 1,
+              "studytime": 2,
+              "failures": 0,
+              "schoolsup": "no",
+              "famsup": "yes",
+              "paid": "no",
+              "activities": "yes",
+              "nursery": "yes",
+              "higher": "yes",
+              "internet": "yes",
+              "romantic": "no",
+              "famrel": 4,
+              "freetime": 3,
+              "goout": 3,
+              "Dalc": 1,
+              "Walc": 1,
+              "health": 3,
+              "absences": 4,
+          }
+
+          if set(payload) != set(FEATURE_COLUMNS):
+              raise AssertionError("Payload features do not match FEATURE_COLUMNS")
+          if len(payload) != 30:
+              raise AssertionError(f"Payload must contain 30 features, found {len(payload)}")
+
+          frame = build_prediction_frame(payload)
+          if frame.shape != (1, 30):
+              raise AssertionError(f"Expected (1, 30) frame, found {frame.shape}")
+          if list(frame.columns) != list(FEATURE_COLUMNS):
+              raise AssertionError("Prediction frame feature order does not match FEATURE_COLUMNS")
+
+          direct_output = np.asarray(model.predict(frame)).reshape(-1)
+          if direct_output.size != 1:
+              raise AssertionError(
+                  f"Model predict() must return one result, got {direct_output.size}"
+              )
+
+          direct_prediction = float(direct_output[0])
+          if not math.isfinite(direct_prediction):
+              raise AssertionError(
+                  f"Direct prediction is not finite: {direct_prediction}"
+              )
+          if not 0.0 <= direct_prediction <= 20.0:
+              raise AssertionError(
+                  f"Direct prediction is outside 0-20: {direct_prediction}"
+              )
+          print(f"Direct model predict() result: {direct_prediction}")
+
+          application = create_app()
+          application.config.update(TESTING=True)
+          with application.test_client() as client:
+              response = client.post("/predict", json=payload)
+              response_data = response.get_json(silent=True)
+
+          print(f"Flask /predict status: {response.status_code}")
+          print(f"Flask /predict response: {response_data}")
+          if response.status_code != 200:
+              raise AssertionError(
+                  f"/predict returned {response.status_code}: {response_data}"
+              )
+          if not isinstance(response_data, dict) or "prediction" not in response_data:
+              raise AssertionError(f"Unexpected /predict response: {response_data}")
+
+          endpoint_prediction = float(response_data["prediction"])
+          if not math.isfinite(endpoint_prediction):
+              raise AssertionError(
+                  f"/predict result is not finite: {endpoint_prediction}"
+              )
+          if not 0.0 <= endpoint_prediction <= 20.0:
+              raise AssertionError(
+                  f"/predict result is outside 0-20: {endpoint_prediction}"
+              )
+          if not math.isclose(
+              direct_prediction,
+              endpoint_prediction,
+              rel_tol=0.0,
+              abs_tol=1e-12,
+          ):
+              raise AssertionError(
+                  "Direct and /predict predictions do not match: "
+                  f"{direct_prediction} != {endpoint_prediction}"
+              )
+
+          print(f"Flask /predict result: {endpoint_prediction}")
+          print("Direct and Flask predictions match.")
+          print("FOREGRADE model verification passed.")
+          PY
