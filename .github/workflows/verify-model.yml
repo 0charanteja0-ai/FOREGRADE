@@ -16,10 +16,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.13.4
+      - name: Set up Python 3.13.18
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13.4"
+          python-version: "3.13.18"
 
       - name: Install requirements
         run: |
@@ -53,9 +53,9 @@ jobs:
           print(f"scikit-learn: {sklearn.__version__}")
           print(f"joblib: {importlib.metadata.version('joblib')}")
 
-          if sys.version_info[:3] != (3, 13, 4):
+          if sys.version_info[:3] != (3, 13, 18):
               raise AssertionError(
-                  f"Expected Python 3.13.4, found {platform.python_version()}"
+                  f"Expected Python 3.13.18, found {platform.python_version()}"
               )
 
           def normalize(name):
