@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 from src.prediction import (
     InvalidPredictionInput,
@@ -29,6 +29,26 @@ def create_app(model_loader=None):
     def home():
         return render_template("index.html")
 
+    @application.route("/robots.txt")
+    def robots():
+        content = """User-agent: *
+Allow: /
+
+Sitemap: https://foregrade.vercel.app/sitemap.xml
+"""
+        return Response(content, mimetype="text/plain")
+
+    @application.route("/sitemap.xml")
+    def sitemap():
+        content = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://foregrade.vercel.app/</loc>
+  </url>
+</urlset>
+"""
+        return Response(content, mimetype="application/xml")
+
     @application.route("/health")
     def health():
         return {"status": "healthy", "application": "FOREGRADE"}
@@ -54,7 +74,7 @@ def create_app(model_loader=None):
             return _error_response(
                 500, "prediction_failed", str(exc)
             )
-        except Exception as exc:
+        except Exception:
             application.logger.exception("Unexpected prediction failure")
             return _error_response(
                 500,
