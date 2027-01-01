@@ -2,197 +2,233 @@
     "use strict";
 
     var root = document.documentElement;
-    function applyTheme(theme) {
-        root.dataset.theme = theme;
-        var toggle = document.querySelector(".theme-toggle");
-        if (toggle) {
-            var dark = theme === "dark";
-            toggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-            toggle.setAttribute("aria-pressed", String(dark));
-            toggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
-        }
-    }
-
-    var savedTheme = null;
-    try { savedTheme = localStorage.getItem("foregrade-theme"); } catch (e) {}
-    applyTheme(savedTheme === "light" ? "light" : "dark");
-
     var themeToggle = document.querySelector(".theme-toggle");
-    if (themeToggle) {
-        themeToggle.addEventListener("click", function () {
-            var nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
-            applyTheme(nextTheme);
-            try { localStorage.setItem("foregrade-theme", nextTheme); } catch (e) {}
-        });
+    function syncTheme() {
+        themeToggle.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
     }
+    syncTheme();
+    themeToggle.addEventListener("click", function () {
+        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+        try { localStorage.setItem("foregrade-theme", root.dataset.theme); } catch (e) {}
+        syncTheme();
+    });
 
     var navToggle = document.querySelector(".nav-toggle");
-    var nav = document.querySelector(".primary-nav");
-    if (navToggle && nav) {
-        navToggle.addEventListener("click", function () {
-            var expanded = this.getAttribute("aria-expanded") === "true";
-            this.setAttribute("aria-expanded", String(!expanded));
-            nav.classList.toggle("open", !expanded);
-        });
-        nav.querySelectorAll("a").forEach(function (link) {
-            link.addEventListener("click", function () {
-                navToggle.setAttribute("aria-expanded", "false");
-                nav.classList.remove("open");
-            });
-        });
+    var nav = document.getElementById("primary-nav");
+    function setMenu(open) {
+        navToggle.setAttribute("aria-expanded", String(open));
+        nav.classList.toggle("open", open);
     }
+    navToggle.addEventListener("click", function () {
+        setMenu(navToggle.getAttribute("aria-expanded") !== "true");
+    });
+    nav.addEventListener("click", function (event) {
+        if (event.target.closest("a")) setMenu(false);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && nav.classList.contains("open")) {
+            setMenu(false);
+            navToggle.focus();
+        }
+    });
 
     var form = document.getElementById("prediction-form");
     if (!form) return;
 
-    var steps = Array.from(form.querySelectorAll(".prediction-step"));
-    var progressItems = Array.from(form.querySelectorAll("[data-progress]"));
-    var backButton = document.getElementById("prediction-back");
-    var nextButton = document.getElementById("prediction-next");
-    var submitButton = document.getElementById("prediction-submit");
-    var resetButton = form.querySelector(".prediction-reset");
-    var stepCount = document.getElementById("step-count");
-    var stepTitle = document.getElementById("step-title");
-    var stepDescription = document.getElementById("step-description");
-    var reviewPanel = document.getElementById("prediction-review");
-    var reviewList = document.getElementById("review-list");
-    var validation = document.getElementById("prediction-validation");
-    var resultPanel = document.getElementById("prediction-result");
-    var resultValue = document.getElementById("result-value");
-    var reviseButton = document.getElementById("prediction-revise");
-    var currentStep = 0;
-    var titles = ["Student Information", "Family Background", "Education and Study Habits", "School Support and Lifestyle"];
-    var descriptions = [
-        "Start with the student's school and personal context.",
-        "Add the household and family background details.",
-        "Describe travel, study patterns and previous academic context.",
-        "Complete the remaining support, wellbeing and lifestyle inputs."
-    ];
+    function $(id) { return document.getElementById(id); }
+    var steps = Array.from(form.querySelectorAll(".step"));
+    var progress = Array.from(document.querySelectorAll("[data-progress]"));
+    var fields = Array.from(form.querySelectorAll("[data-field]"));
+    var current = 0;
+    var requestId = 0;
+    var numericChoices = ["age", "Medu", "Fedu", "traveltime", "studytime", "failures",
+        "famrel", "freetime", "goout", "Dalc", "Walc", "health", "absences"];
+    var sample = {
+        school: "GP", sex: "F", age: "17", address: "U", famsize: "GT3", Pstatus: "T",
+        Medu: "4", Fedu: "4", Mjob: "other", Fjob: "teacher", reason: "course",
+        guardian: "mother", traveltime: "1", studytime: "2", failures: "0", schoolsup: "no",
+        famsup: "yes", paid: "no", activities: "yes", nursery: "yes", higher: "yes",
+        internet: "yes", romantic: "no", famrel: "4", freetime: "3", goout: "3",
+        Dalc: "1", Walc: "1", health: "3", absences: "4"
+    };
 
-    function showMessage(message) {
-        validation.textContent = message;
-        validation.hidden = false;
-        validation.scrollIntoView({ behavior: "smooth", block: "center" });
+    function value(name) {
+        var control = form.elements.namedItem(name);
+        return control ? control.value : "";
     }
-    function clearMessage() {
-        validation.textContent = "";
-        validation.hidden = true;
-    }
-    function renderStep() {
-        steps.forEach(function (step, index) {
-            step.hidden = index !== currentStep;
-            step.classList.toggle("active", index === currentStep);
-        });
-        progressItems.forEach(function (item, index) {
-            item.classList.toggle("active", index === currentStep);
-            item.classList.toggle("complete", index < currentStep);
-            if (index === currentStep) item.setAttribute("aria-current", "step");
-            else item.removeAttribute("aria-current");
-        });
-        stepCount.textContent = "Step " + (currentStep + 1) + " of " + steps.length;
-        stepTitle.textContent = titles[currentStep];
-        stepDescription.textContent = descriptions[currentStep];
-        backButton.hidden = currentStep === 0;
-        nextButton.hidden = currentStep === steps.length - 1;
-        submitButton.hidden = currentStep !== steps.length - 1;
-        reviewPanel.hidden = true;
-        clearMessage();
-    }
-    function validateCurrentStep() {
-        var fields = Array.from(steps[currentStep].querySelectorAll("input, select"));
-        for (var i = 0; i < fields.length; i += 1) {
-            if (!fields[i].checkValidity()) {
-                fields[i].reportValidity();
-                fields[i].focus();
-                return false;
-            }
+    function problem(field) {
+        var name = field.dataset.field;
+        var input = field.querySelector("input");
+        if (input.type === "number") {
+            if (!input.checkValidity()) return "Enter a whole number from " + input.min + " to " + input.max + ".";
+        } else if (!value(name)) {
+            return "Choose one answer.";
         }
-        return true;
+        return "";
     }
-    function getPayload() {
-        var payload = {};
-        Array.from(form.querySelectorAll("input[name], select[name]")).forEach(function (field) {
-            payload[field.name] = field.type === "number" ? Number(field.value) : field.value;
+    function mark(field, message) {
+        var error = field.querySelector(".error");
+        error.textContent = message;
+        error.hidden = !message;
+        field.classList.toggle("invalid", Boolean(message));
+    }
+    function count() {
+        var done = fields.filter(function (field) { return !problem(field); }).length;
+        $("meter").value = done;
+        $("answered").textContent = done + " of " + fields.length + " answered";
+    }
+    function validate(index) {
+        var first = null;
+        steps[index].querySelectorAll("[data-field]").forEach(function (field) {
+            var message = problem(field);
+            mark(field, message);
+            if (message && !first) first = field;
         });
-        return payload;
+        if (first) first.querySelector("input").focus();
+        return !first;
     }
     function buildReview() {
-        reviewList.replaceChildren();
-        Array.from(form.querySelectorAll(".prediction-step input, .prediction-step select")).forEach(function (field) {
-            var label = form.querySelector('label[for="' + field.id + '"]');
-            var selected = field.tagName === "SELECT" ? field.options[field.selectedIndex].text : field.value;
-            var item = document.createElement("div");
+        var list = $("review-list");
+        list.replaceChildren();
+        fields.forEach(function (field) {
+            var name = field.dataset.field;
+            var chosen = field.querySelector("input:checked + span");
+            var row = document.createElement("div");
             var term = document.createElement("dt");
             var detail = document.createElement("dd");
-            term.textContent = label ? label.textContent : field.name;
-            detail.textContent = selected;
-            item.append(term, detail);
-            reviewList.appendChild(item);
+            term.textContent = field.querySelector(".question").textContent;
+            detail.textContent = chosen ? chosen.textContent : value(name) || "Not answered";
+            row.append(term, detail);
+            list.appendChild(row);
         });
-        reviewPanel.hidden = false;
     }
+    function show(index, moveFocus) {
+        current = index;
+        var last = current === steps.length - 1;
+        steps.forEach(function (step, i) { step.hidden = i !== current; });
+        progress.forEach(function (item, i) {
+            item.classList.toggle("active", i === current);
+            item.classList.toggle("complete", i < current);
+            if (i === current) item.setAttribute("aria-current", "step");
+            else item.removeAttribute("aria-current");
+        });
+        $("back").hidden = current === 0;
+        $("next").hidden = last;
+        $("send").hidden = !last;
+        $("review").hidden = !last;
+        $("form-error").hidden = true;
+        if (last) buildReview();
+        if (moveFocus) {
+            $("workspace").scrollIntoView();
+            steps[current].querySelector("h3").focus({ preventScroll: true });
+        }
+    }
+    function clearResult() {
+        requestId += 1;
+        $("result").hidden = true;
+    }
+    function changed(event) {
+        var field = event.target.closest("[data-field]");
+        if (field && field.classList.contains("invalid")) mark(field, problem(field));
+        clearResult();
+        count();
+        if (current === steps.length - 1) buildReview();
+    }
+    form.addEventListener("input", changed);
+    form.addEventListener("change", changed);
+    form.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && event.target.tagName === "INPUT" && current < steps.length - 1) {
+            event.preventDefault();
+            $("next").click();
+        }
+    });
 
-    nextButton.addEventListener("click", function () {
-        if (!validateCurrentStep()) return;
-        if (currentStep < steps.length - 1) {
-            currentStep += 1;
-            renderStep();
-            document.querySelector(".prediction-workspace").scrollIntoView({ behavior: "smooth", block: "start" });
-        }
+    $("next").addEventListener("click", function () {
+        if (validate(current)) show(current + 1, true);
     });
-    backButton.addEventListener("click", function () {
-        if (currentStep > 0) {
-            currentStep -= 1;
-            renderStep();
-        }
-    });
-    resetButton.addEventListener("click", function () {
+    $("back").addEventListener("click", function () { show(current - 1, true); });
+    $("clear-button").addEventListener("click", function () {
         form.reset();
-        currentStep = 0;
-        resultPanel.hidden = true;
-        resultValue.textContent = "—";
-        clearMessage();
-        renderStep();
+        fields.forEach(function (field) { mark(field, ""); });
+        clearResult();
+        count();
+        show(0, true);
     });
-    reviseButton.addEventListener("click", function () {
-        resultPanel.hidden = true;
-        currentStep = 0;
-        renderStep();
-        document.getElementById("prediction").scrollIntoView({ behavior: "smooth" });
+    $("sample").addEventListener("click", function () {
+        Object.keys(sample).forEach(function (name) {
+            form.elements.namedItem(name).value = sample[name];
+        });
+        fields.forEach(function (field) { mark(field, ""); });
+        clearResult();
+        count();
+        show(steps.length - 1, true);
     });
+    $("revise").addEventListener("click", function () {
+        $("result").hidden = true;
+        show(0, true);
+    });
+    $("print").addEventListener("click", function () { window.print(); });
+
+    function showResult(grade) {
+        var x = grade * 20 + 10;
+        $("result-value").textContent = grade.toFixed(1);
+        $("result-summary").textContent = "Give or take about 3 marks (roughly " + Math.max(0, grade - 3).toFixed(0) +
+            " to " + Math.min(20, grade + 3).toFixed(0) + "), and some students land further off. The dataset average is 10.4 and a pass is 10.";
+        $("result-line").setAttribute("x1", x);
+        $("result-line").setAttribute("x2", x);
+        var left = Math.max(0, x - 60);
+        $("result-band").setAttribute("x", left);
+        $("result-band").setAttribute("width", Math.min(420, x + 60) - left);
+        $("result").hidden = false;
+        $("result-heading").focus({ preventScroll: true });
+        $("result").scrollIntoView();
+    }
 
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
-        if (!validateCurrentStep()) return;
-        clearMessage();
-        buildReview();
-        reviewPanel.scrollIntoView({ behavior: "smooth", block: "center" });
-        submitButton.disabled = true;
-        submitButton.textContent = "Calculating…";
+        for (var i = 0; i < steps.length; i += 1) {
+            if (steps[i].querySelector("[data-field]") &&
+                Array.from(steps[i].querySelectorAll("[data-field]")).some(problem)) {
+                show(i, true);
+                validate(i);
+                return;
+            }
+        }
+        var payload = {};
+        fields.forEach(function (field) {
+            var name = field.dataset.field;
+            payload[name] = numericChoices.indexOf(name) > -1 ? Number(value(name)) : value(name);
+        });
+        var button = $("send");
+        var id = ++requestId;
+        button.disabled = true;
+        button.textContent = "Calculating…";
+        $("form-error").hidden = true;
         try {
             var response = await fetch("/predict", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: JSON.stringify(getPayload())
+                body: JSON.stringify(payload)
             });
             var data = await response.json().catch(function () { return {}; });
             if (!response.ok) {
-                var detail = data && data.error && data.error.message ? data.error.message : "The prediction could not be completed. Please try again.";
-                throw new Error(detail);
+                throw new Error((data.error && data.error.message) || "The estimate could not be calculated. Please try again.");
             }
-            if (!data || typeof data.prediction !== "number" || !Number.isFinite(data.prediction)) {
-                throw new Error("The server returned an unexpected prediction response.");
+            if (typeof data.prediction !== "number" || !Number.isFinite(data.prediction)) {
+                throw new Error("The server sent an unexpected reply. Please try again.");
             }
-            resultValue.textContent = data.prediction.toFixed(2);
-            resultPanel.hidden = false;
-            resultPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+            if (id === requestId) showResult(data.prediction);
         } catch (error) {
-            showMessage(error.message || "A network error occurred. Please check your connection and try again.");
+            $("form-error").textContent = error instanceof TypeError
+                ? "Could not reach the server. Check your connection and try again."
+                : error.message;
+            $("form-error").hidden = false;
         } finally {
-            submitButton.disabled = false;
-            submitButton.innerHTML = 'Submit prediction <span aria-hidden="true">→</span>';
+            button.disabled = false;
+            button.textContent = "Get estimate";
         }
     });
 
-    renderStep();
+    count();
+    show(0, false);
 })();

@@ -1,170 +1,146 @@
 {% extends "base.html" %}
 
-{% block title %}FOREGRADE | Student Performance Prediction{% endblock %}
+{% block title %}FOREGRADE | Student Grade Prediction with Machine Learning{% endblock %}
+{% block description %}Answer 30 questions about school, family and study habits and get a machine-learning estimate of a final maths grade out of 20. Free, no sign-up.{% endblock %}
+
+{% block head %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"FOREGRADE","url":"{{ site_url }}/","applicationCategory":"EducationalApplication","operatingSystem":"Any","description":"Machine-learning student grade estimate for learning and exploration.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+{% endblock %}
 
 {% block content %}
-<section class="hero" id="overview">
-    <div class="hero-grid">
-        <div class="hero-copy">
-            <div class="eyebrow"><span></span> STUDENT PERFORMANCE INTELLIGENCE</div>
-            <h1>See the signals behind <em>student progress.</em></h1>
-            <p class="hero-lead">Explore how academic, family and lifestyle context relates to a student performance estimate. FOREGRADE turns 30 inputs into an educational prediction—built for exploration, not definitive judgments.</p>
-            <div class="hero-actions">
-                <a class="button button-primary" href="#prediction">Start a prediction <span aria-hidden="true">→</span></a>
-                <a class="button button-secondary" href="#about">How it works</a>
+<section class="hero">
+    <div class="shell hero-grid">
+        <div>
+            <h1>Estimate a student's final maths grade</h1>
+            <p class="lead">Answer 30 questions about school, family and study habits. A model trained on real student records returns a grade out of 20, and tells you how far off it tends to be.</p>
+            <div class="actions">
+                <a class="button primary" href="#predict">Predict a grade</a>
+                <a class="button" href="/model">See how accurate it is</a>
             </div>
-            <div class="trust-row" aria-label="Project attributes">
-                <span><b>01</b> 30 model inputs</span>
-                <span><b>02</b> Random Forest</span>
-                <span><b>03</b> Responsible use</span>
-            </div>
+            <p class="note">Free, no sign-up. Your answers are not saved.</p>
         </div>
-
-        <div class="hero-product nexacore-visual" aria-label="FOREGRADE product interface preview">
-            <div class="product-window">
-                <div class="window-bar"><div class="window-dots"><i></i><i></i><i></i></div><span>foregrade / workspace</span><span class="preview-label"><i></i> LIVE PRODUCT UI</span></div>
-                <div class="nexa-app">
-                    <aside class="nexa-rail"><div class="nexa-mini-brand">F</div><span class="selected">⌂</span><span>▤</span><span>◫</span><span>⚙</span><div class="nexa-avatar">FG</div></aside>
-                    <div class="nexa-content">
-                        <div class="nexa-topline"><div><small>OVERVIEW / PREDICTION</small><h3>Student performance</h3></div><span class="nexa-date">MODEL WORKSPACE</span></div>
-                        <div class="nexa-welcome"><div><small>YOUR ANALYSIS WORKSPACE</small><strong>Turn student context into<br><em>meaningful insight.</em></strong><p>Explore a guided prediction using 30 student attributes.</p><a href="#prediction">Open prediction form <b>↗</b></a></div><div class="nexa-orbit"><span>FG</span><i></i><b></b></div></div>
-                        <div class="nexa-stat-row"><div><small>INPUT FEATURES</small><strong>30</strong><span>Model attributes</span></div><div><small>MODEL TYPE</small><strong>RF</strong><span>Random Forest</span></div><div><small>WORKFLOW</small><strong>04</strong><span>Guided stages</span></div></div>
-                        <div class="nexa-bottom"><span>01&nbsp; Student profile</span><span>02&nbsp; Family context</span><span>03&nbsp; Study habits</span><span>04&nbsp; Support</span></div>
-                    </div>
-                </div>
-            </div>
+        <div class="sheet">
+            <h2>What {{ total }} students actually scored</h2>
+            {% with chart_id='hero' %}{% include "partials/chart.html" %}{% endwith %}
+            <p>Final maths grades from two Portuguese secondary schools. 10 out of 20 is a pass.</p>
         </div>
     </div>
 </section>
 
-<section class="prediction-section" id="prediction">
-    <div class="section-shell">
-        <div class="prediction-heading">
-            <div>
-                <span class="section-kicker">Student prediction</span>
-                <h2>Build an informed estimate.</h2>
-            </div>
-            <p>Complete the guided questions across four clear steps. FOREGRADE sends all 30 required fields to the existing prediction endpoint; a result appears only after a successful response.</p>
+<section class="section" id="predict">
+    <div class="shell">
+        <div class="section-head">
+            <h2>Predict a grade</h2>
+            <p>Four short parts. You can go back and change any answer.</p>
         </div>
 
-        <div class="prediction-workspace">
-            <ol class="prediction-progress" aria-label="Prediction progress">
-                <li class="active" data-progress="0"><span>1</span><b>Student</b></li>
-                <li data-progress="1"><span>2</span><b>Family</b></li>
-                <li data-progress="2"><span>3</span><b>Education</b></li>
-                <li data-progress="3"><span>4</span><b>Support & lifestyle</b></li>
+        <noscript><p class="alert">The prediction form needs JavaScript. Please turn it on and reload.</p></noscript>
+
+        <div class="workspace" id="workspace">
+            <ol class="steps" aria-label="Progress">
+                {% for step in steps %}<li data-progress="{{ loop.index0 }}"{% if loop.first %} class="active" aria-current="step"{% endif %}><span>{{ step.short }}</span></li>{% endfor %}
             </ol>
-
-            <form class="prediction-form" id="prediction-form" novalidate>
-                <div class="step-header">
-                    <div><span id="step-count">Step 1 of 4</span><h3 id="step-title">Student Information</h3></div>
-                    <p id="step-description">Core student and school context.</p>
+            <form id="prediction-form" novalidate autocomplete="off">
+                <div class="form-bar">
+                    <p id="answered" aria-live="polite">0 of 30 answered</p>
+                    <button class="link" type="button" id="sample">Fill with a sample student</button>
                 </div>
+                <progress id="meter" max="30" value="0" aria-label="Questions answered"></progress>
 
-                <fieldset class="prediction-step active" data-step="0">
-                    <legend class="sr-only">Student Information</legend>
-                    <div class="prediction-grid">
-                        <div class="form-field"><label for="school">School</label><select id="school" name="school" required><option value="">Select a school</option><option value="GP">Gabriel Pereira (GP)</option><option value="MS">Mousinho da Silveira (MS)</option></select><small>Dataset school identifier.</small></div>
-                        <div class="form-field"><label for="sex">Sex</label><select id="sex" name="sex" required><option value="">Select an option</option><option value="F">Female (F)</option><option value="M">Male (M)</option></select><small>Recorded dataset category.</small></div>
-                        <div class="form-field"><label for="age">Age</label><select id="age" name="age" required><option value="">Select age</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option></select><small>Accepted range: 15–22.</small></div>
-                        <div class="form-field"><label for="address">Home address type</label><select id="address" name="address" required><option value="">Select address type</option><option value="U">Urban (U)</option><option value="R">Rural (R)</option></select><small>Urban or rural home area.</small></div>
+                {% for step in steps %}
+                <section class="step" data-step="{{ loop.index0 }}" aria-labelledby="step-{{ loop.index0 }}"{% if not loop.first %} hidden{% endif %}>
+                    <h3 id="step-{{ loop.index0 }}" tabindex="-1">{{ step.title }}</h3>
+                    <p class="step-note">{{ step.description }}</p>
+                    <div class="fields">
+                    {% for field in step.fields %}
+                        {% if field.number %}
+                        <div class="field" data-field="{{ field.name }}">
+                            <label class="question" for="{{ field.name }}">{{ field.label }}</label>
+                            <input id="{{ field.name }}" name="{{ field.name }}" type="number" inputmode="numeric" min="{{ field.min }}" max="{{ field.max }}" step="1" required aria-describedby="{{ field.name }}-hint {{ field.name }}-error">
+                            <p class="hint" id="{{ field.name }}-hint">{{ field.hint }}</p>
+                            <p class="error" id="{{ field.name }}-error" hidden></p>
+                        </div>
+                        {% else %}
+                        <fieldset class="field" data-field="{{ field.name }}" aria-describedby="{{ field.name }}-error">
+                            <legend class="question">{{ field.label }}</legend>
+                            <div class="choices{% if field.low %} scale{% endif %}">
+                            {% for option in field.options %}
+                                <label class="choice"><input type="radio" name="{{ field.name }}" value="{{ option.value }}" required><span>{{ option.label }}</span></label>
+                            {% endfor %}
+                            </div>
+                            {% if field.low %}<p class="hint ends"><span>1: {{ field.low }}</span><span>5: {{ field.high }}</span></p>{% endif %}
+                            {% if field.hint %}<p class="hint">{{ field.hint }}</p>{% endif %}
+                            <p class="error" id="{{ field.name }}-error" hidden></p>
+                        </fieldset>
+                        {% endif %}
+                    {% endfor %}
                     </div>
-                </fieldset>
+                </section>
+                {% endfor %}
 
-                <fieldset class="prediction-step" data-step="1">
-                    <legend class="sr-only">Family Background</legend>
-                    <div class="prediction-grid">
-                        <div class="form-field"><label for="famsize">Family size</label><select id="famsize" name="famsize" required><option value="">Select family size</option><option value="LE3">Up to 3 people (LE3)</option><option value="GT3">More than 3 people (GT3)</option></select><small>Household size category.</small></div>
-                        <div class="form-field"><label for="Pstatus">Parent cohabitation status</label><select id="Pstatus" name="Pstatus" required><option value="">Select status</option><option value="T">Living together (T)</option><option value="A">Living apart (A)</option></select><small>Whether parents live together.</small></div>
-                        <div class="form-field"><label for="Medu">Mother's education</label><select id="Medu" name="Medu" required><option value="">Select level</option><option value="0">0 — None</option><option value="1">1 — Primary</option><option value="2">2 — Lower secondary</option><option value="3">3 — Secondary</option><option value="4">4 — Higher education</option></select><small>Education level 0–4.</small></div>
-                        <div class="form-field"><label for="Fedu">Father's education</label><select id="Fedu" name="Fedu" required><option value="">Select level</option><option value="0">0 — None</option><option value="1">1 — Primary</option><option value="2">2 — Lower secondary</option><option value="3">3 — Secondary</option><option value="4">4 — Higher education</option></select><small>Education level 0–4.</small></div>
-                        <div class="form-field"><label for="Mjob">Mother's job</label><select id="Mjob" name="Mjob" required><option value="">Select job category</option><option value="at_home">At home</option><option value="health">Health</option><option value="other">Other</option><option value="services">Services</option><option value="teacher">Teacher</option></select><small>Broad occupation category.</small></div>
-                        <div class="form-field"><label for="Fjob">Father's job</label><select id="Fjob" name="Fjob" required><option value="">Select job category</option><option value="at_home">At home</option><option value="health">Health</option><option value="other">Other</option><option value="services">Services</option><option value="teacher">Teacher</option></select><small>Broad occupation category.</small></div>
-                        <div class="form-field"><label for="reason">Reason for choosing school</label><select id="reason" name="reason" required><option value="">Select reason</option><option value="course">Course preference</option><option value="home">Close to home</option><option value="other">Other</option><option value="reputation">School reputation</option></select><small>Main reason for choice.</small></div>
-                        <div class="form-field"><label for="guardian">Primary guardian</label><select id="guardian" name="guardian" required><option value="">Select guardian</option><option value="father">Father</option><option value="mother">Mother</option><option value="other">Other</option></select><small>Primary guardian category.</small></div>
-                        <div class="form-field"><label for="famrel">Family relationship quality</label><select id="famrel" name="famrel" required><option value="">Select quality</option><option value="1">1 — Very poor</option><option value="2">2 — Poor</option><option value="3">3 — Fair</option><option value="4">4 — Good</option><option value="5">5 — Excellent</option></select><small>Quality rating 1–5.</small></div>
-                    </div>
-                </fieldset>
-
-                <fieldset class="prediction-step" data-step="2">
-                    <legend class="sr-only">Education and Study Habits</legend>
-                    <div class="prediction-grid">
-                        <div class="form-field"><label for="traveltime">Travel time to school</label><select id="traveltime" name="traveltime" required><option value="">Select travel time</option><option value="1">1 — Under 15 minutes</option><option value="2">2 — 15 to 30 minutes</option><option value="3">3 — 30 minutes to 1 hour</option><option value="4">4 — Over 1 hour</option></select><small>Travel-time category 1–4.</small></div>
-                        <div class="form-field"><label for="studytime">Weekly study time</label><select id="studytime" name="studytime" required><option value="">Select study time</option><option value="1">1 — Under 2 hours</option><option value="2">2 — 2 to 5 hours</option><option value="3">3 — 5 to 10 hours</option><option value="4">4 — Over 10 hours</option></select><small>Study-time category 1–4.</small></div>
-                        <div class="form-field"><label for="failures">Past class failures</label><select id="failures" name="failures" required><option value="">Select count</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3 or more</option></select><small>Accepted range: 0–3.</small></div>
-                        <div class="form-field"><label for="higher">Plans for higher education</label><select id="higher" name="higher" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>Whether higher education is a goal.</small></div>
-                    </div>
-                </fieldset>
-
-                <fieldset class="prediction-step" data-step="3">
-                    <legend class="sr-only">School Support and Lifestyle</legend>
-                    <div class="prediction-grid">
-                        <div class="form-field"><label for="schoolsup">Extra educational support</label><select id="schoolsup" name="schoolsup" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>School-provided support.</small></div>
-                        <div class="form-field"><label for="famsup">Family educational support</label><select id="famsup" name="famsup" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>Support from family.</small></div>
-                        <div class="form-field"><label for="paid">Paid extra classes</label><select id="paid" name="paid" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>Extra paid subject classes.</small></div>
-                        <div class="form-field"><label for="activities">Extra-curricular activities</label><select id="activities" name="activities" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>Participation outside class.</small></div>
-                        <div class="form-field"><label for="nursery">Attended nursery school</label><select id="nursery" name="nursery" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>Whether nursery was attended.</small></div>
-                        <div class="form-field"><label for="internet">Internet access at home</label><select id="internet" name="internet" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>Home internet access.</small></div>
-                        <div class="form-field"><label for="romantic">In a romantic relationship</label><select id="romantic" name="romantic" required><option value="">Select answer</option><option value="yes">Yes</option><option value="no">No</option></select><small>Recorded relationship status.</small></div>
-                        <div class="form-field"><label for="freetime">Free time after school</label><select id="freetime" name="freetime" required><option value="">Select level</option><option value="1">1 — Very low</option><option value="2">2 — Low</option><option value="3">3 — Moderate</option><option value="4">4 — High</option><option value="5">5 — Very high</option></select><small>Perceived free time 1–5.</small></div>
-                        <div class="form-field"><label for="goout">Going out with friends</label><select id="goout" name="goout" required><option value="">Select frequency</option><option value="1">1 — Very low</option><option value="2">2 — Low</option><option value="3">3 — Moderate</option><option value="4">4 — High</option><option value="5">5 — Very high</option></select><small>Frequency category 1–5.</small></div>
-                        <div class="form-field"><label for="Dalc">Alcohol use on workdays</label><select id="Dalc" name="Dalc" required><option value="">Select level</option><option value="1">1 — Very low</option><option value="2">2 — Low</option><option value="3">3 — Moderate</option><option value="4">4 — High</option><option value="5">5 — Very high</option></select><small>Workday category 1–5.</small></div>
-                        <div class="form-field"><label for="Walc">Alcohol use on weekends</label><select id="Walc" name="Walc" required><option value="">Select level</option><option value="1">1 — Very low</option><option value="2">2 — Low</option><option value="3">3 — Moderate</option><option value="4">4 — High</option><option value="5">5 — Very high</option></select><small>Weekend category 1–5.</small></div>
-                        <div class="form-field"><label for="health">Current health status</label><select id="health" name="health" required><option value="">Select status</option><option value="1">1 — Very poor</option><option value="2">2 — Poor</option><option value="3">3 — Fair</option><option value="4">4 — Good</option><option value="5">5 — Excellent</option></select><small>Perceived health 1–5.</small></div>
-                        <div class="form-field"><label for="absences">School absences</label><input id="absences" name="absences" type="number" min="0" max="93" step="1" required placeholder="Enter 0–93"><small>Number of absences 0–93.</small></div>
-                    </div>
-                </fieldset>
-
-                <div class="prediction-review" id="prediction-review" hidden>
-                    <div class="review-header"><div><span>Final review</span><h3>Review your responses</h3></div><p>Confirm the values below before submitting.</p></div>
+                <details class="review" id="review" hidden>
+                    <summary>Check your answers</summary>
                     <dl id="review-list"></dl>
-                </div>
+                </details>
 
-                <div class="prediction-validation" id="prediction-validation" role="alert" hidden></div>
-                <div class="prediction-actions">
-                    <button class="button button-secondary" id="prediction-back" type="button" hidden>Back</button>
-                    <button class="button button-secondary prediction-reset" type="button">Reset</button>
-                    <button class="button button-primary" id="prediction-next" type="button">Continue <span aria-hidden="true">→</span></button>
-                    <button class="button button-primary" id="prediction-submit" type="submit" hidden>Submit prediction <span aria-hidden="true">→</span></button>
+                <p class="alert" id="form-error" role="alert" hidden></p>
+                <div class="form-actions">
+                    <button class="button" type="button" id="back" hidden>Back</button>
+                    <button class="link" type="button" id="clear-button">Clear all</button>
+                    <button class="button primary" type="button" id="next">Next part</button>
+                    <button class="button primary" type="submit" id="send" hidden>Get estimate</button>
                 </div>
             </form>
         </div>
 
-        <div class="prediction-result" id="prediction-result" role="status" aria-live="polite" hidden>
-            <div class="result-grade"><span>Estimated final grade</span><strong id="result-value">—</strong><small>out of 20</small></div>
-            <div class="result-copy"><h3>Educational estimate</h3><p>This is the result returned by the current FOREGRADE backend. It is an estimate, not a guaranteed outcome or a judgment of a student's ability.</p><p class="limitations"><strong>Model limitations:</strong> Historical dataset associations and model uncertainty can affect usefulness. It should not be used as the sole basis for academic decisions.</p><button class="button button-secondary" id="prediction-revise" type="button">Return and revise</button></div>
+        <div class="result" id="result" hidden>
+            <div class="score">
+                <h3 id="result-heading" tabindex="-1">Estimated final grade</h3>
+                <p class="grade"><strong id="result-value"></strong><span>out of 20</span></p>
+                <p id="result-summary" role="status"></p>
+            </div>
+            <div>
+                {% with chart_id='result' %}{% include "partials/chart.html" %}{% endwith %}
+                <p class="hint">The line is the estimate. The shaded area is 3 marks either side, the model's average error.</p>
+                <p><strong>Treat this as a rough guide.</strong> It reflects patterns in a small historical dataset, not a student's ability, and should never be the only basis for a decision.</p>
+                <div class="actions">
+                    <button class="button primary" type="button" id="revise">Change answers</button>
+                    <button class="button" type="button" id="print">Print or save as PDF</button>
+                </div>
+            </div>
         </div>
     </div>
 </section>
 
-<section class="features-section nexacore-features" id="features">
-    <div class="section-shell">
-        <div class="nexa-section-top"><div><span class="section-kicker">THE FOREGRADE METHOD</span><h2>Clarity at every step<br><em>of the prediction journey.</em></h2></div><p>A carefully guided experience that brings student context, machine learning and responsible interpretation into one focused workspace.</p></div>
-        <div class="nexa-feature-grid">
-            <article class="nexa-feature-card"><span class="nexa-card-index">01 / INPUT</span><div class="nexa-card-icon">⌘</div><h3>Structured student context</h3><p>Bring together 30 model inputs covering school, family, study patterns and lifestyle.</p><span class="nexa-card-foot">30 MODEL FEATURES <b>↗</b></span></article>
-            <article class="nexa-feature-card accent"><span class="nexa-card-index">02 / MODEL</span><div class="nexa-card-icon">✳</div><h3>Machine-learning estimate</h3><p>The existing Random Forest pipeline processes the submitted attributes and returns a grade estimate.</p><span class="nexa-card-foot">RANDOM FOREST <b>↗</b></span></article>
-            <article class="nexa-feature-card"><span class="nexa-card-index">03 / INSIGHT</span><div class="nexa-card-icon">◌</div><h3>Responsible interpretation</h3><p>Understand the output as an educational estimate—not a fixed outcome or a measure of student potential.</p><span class="nexa-card-foot">EDUCATIONAL USE <b>↗</b></span></article>
+<section class="section tinted" id="how">
+    <div class="shell">
+        <div class="section-head"><h2>How it works</h2></div>
+        <ol class="how">
+            <li><h3>You describe one student</h3><p>Thirty answers covering school, family, study habits and daily life. Earlier term grades are deliberately left out, so the estimate does not just repeat them.</p></li>
+            <li><h3>A Random Forest estimates the grade</h3><p>The model was trained on 316 student records and tested on 79 it had never seen.</p></li>
+            <li><h3>You read it with its margin</h3><p>On those 79 students it was off by about 3 marks on average. Guessing the class average was off by about 3.6.</p></li>
+        </ol>
+    </div>
+</section>
+
+<section class="section">
+    <div class="shell split">
+        <div>
+            <h2>What the model relies on most</h2>
+            <p>Attendance and past failures carry far more weight than anything else. This shows what the model uses, not what causes good or bad grades.</p>
+            <a class="button" href="/model">Read about the model</a>
         </div>
+        {% include "partials/factors.html" %}
     </div>
 </section>
 
-<section class="preview-section nexacore-preview" id="preview">
-    <div class="section-shell">
-        <div class="nexa-preview-heading"><span class="section-kicker">A SIMPLE, GUIDED FLOW</span><h2>From student profile<br>to a clear estimate.</h2><p>No complicated setup. Complete each stage, review the information and submit it to the prediction model.</p></div>
-        <div class="nexa-flow"><div><span>01</span><b>Student details</b><small>School and personal context</small></div><i>→</i><div><span>02</span><b>Family background</b><small>Household context</small></div><i>→</i><div><span>03</span><b>Study habits</b><small>Academic information</small></div><i>→</i><div><span>04</span><b>Support & lifestyle</b><small>Complete the profile</small></div></div>
-        <div class="nexa-cta-band"><div><span>READY TO EXPLORE?</span><h3>Start with the student. Discover the estimate.</h3></div><a class="button button-primary" href="#prediction">Start a prediction <b>↗</b></a></div>
-    </div>
-</section>
-
-<section class="about-section" id="about">
-    <div class="about-shell">
-        <div class="about-mark" aria-hidden="true">FG</div>
-        <div><span class="section-kicker">Responsible by design</span><h2>Educational insight should support, not define, a student.</h2></div>
-        <div class="about-copy">
-            <p><strong>What FOREGRADE does:</strong> it sends a complete set of 30 student and context inputs to a trained Random Forest pipeline and displays the numerical grade estimate returned by the application backend.</p>
-            <p><strong>Dataset and approach:</strong> FOREGRADE uses the UCI Student Performance mathematics dataset and a machine-learning regression approach to explore relationships in historical educational data.</p>
-            <p><strong>Limitations:</strong> a prediction is an estimate based on available model associations. It cannot guarantee outcomes and may reflect historical or contextual bias.</p>
-            <p><strong>Responsible use:</strong> student information should be handled carefully and prediction outputs should not be the sole basis for academic decisions.</p>
+<section class="section tinted">
+    <div class="shell">
+        <div class="section-head"><h2>Who it is for</h2></div>
+        <div class="who">
+            <div><h3>Students learning machine learning</h3><p>See a complete project from data to deployed web app, with the code on GitHub.</p></div>
+            <div><h3>Teachers and classrooms</h3><p>A concrete example for discussing what predictions can and cannot say about people.</p></div>
+            <div><h3>Curious visitors</h3><p>Try the sample student, change an answer and see how the estimate moves.</p></div>
         </div>
     </div>
 </section>

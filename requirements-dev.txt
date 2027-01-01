@@ -1,0 +1,5 @@
+# Needed for tests and the EDA script, not by the deployed website.
+-r requirements.txt
+matplotlib==3.11.2
+seaborn==0.13.2
+pytest==9.0.3

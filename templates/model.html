@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}The Model: Data, Accuracy and Limits | FOREGRADE{% endblock %}
+{% block description %}How the FOREGRADE Random Forest was trained on the UCI Student Performance dataset, how accurate it is on unseen students, and what it should not be used for.{% endblock %}
+{% block content %}
+<article class="shell prose">
+    <h1>The model, its accuracy and its limits</h1>
+    <p class="lead">FOREGRADE is only useful if you know how much to trust it. The short answer: it finds a weak but real pattern.</p>
+
+    <h2>Data</h2>
+    <p>The <a href="https://archive.ics.uci.edu/dataset/320/student+performance">UCI Student Performance dataset</a> (mathematics), created by Paulo Cortez. It holds 395 students from two Portuguese secondary schools. 316 records were used for training and 79 were kept aside for testing.</p>
+
+    <h2>Accuracy on the 79 unseen students</h2>
+    <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Measure</th><th scope="col">Random Forest</th><th scope="col">Always guessing the average</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">Average error (MAE, lower is better)</th><td>{{ '%.2f' % test.MAE }} marks</td><td>{{ '%.2f' % baseline.MAE }} marks</td></tr>
+            <tr><th scope="row">RMSE (lower is better)</th><td>{{ '%.2f' % test.RMSE }}</td><td>{{ '%.2f' % baseline.RMSE }}</td></tr>
+            <tr><th scope="row">R² (higher is better, 1 is perfect)</th><td>{{ '%.2f' % test.R2 }}</td><td>{{ '%.2f' % baseline.R2 }}</td></tr>
+        </tbody>
+    </table></div>
+    <p>An R² of {{ '%.2f' % test.R2 }} means most of the difference between students is not explained by these 30 answers.</p>
+
+    <h2>What it relies on most</h2>
+    {% include "partials/factors.html" %}
+    <p>These are feature importance scores from the trained forest. They are not evidence of cause and effect.</p>
+
+    <h2>Limits</h2>
+    <ul>
+        <li>The data is small, old and from two schools in one country. It may not apply to you.</li>
+        <li>Inputs include sex, health, alcohol use and relationship status. A model can pick up unfair patterns from fields like these.</li>
+        <li>Do not use an estimate to grade, rank, admit or discipline anyone.</li>
+    </ul>
+    <p><a class="button primary" href="/#predict">Predict a grade</a></p>
+</article>
+{% endblock %}

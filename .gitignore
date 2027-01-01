@@ -31,3 +31,8 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+# Local virtual environments (any suffix)
+.venv*/
+
+# The deployed model is tracked on purpose
+!models/foregrade_best_model.joblib

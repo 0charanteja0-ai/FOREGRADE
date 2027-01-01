@@ -1,0 +1,13 @@
+{# Real grade distribution. Bars are SVG so no inline styles are needed. #}
+<figure class="chart">
+    <svg viewBox="0 0 420 200" role="img" aria-labelledby="{{ chart_id }}-title">
+        <title id="{{ chart_id }}-title">Final maths grades of {{ total }} students, from 0 to 20. The most common grade is 10. 38 students scored 0.</title>
+        {% if chart_id == 'result' %}<rect id="result-band" class="band" x="0" y="0" width="0" height="172"/>{% endif %}
+        {% for count in grade_counts %}
+        <rect class="bar{% if loop.index0 < 10 %} below{% endif %}" data-grade="{{ loop.index0 }}" x="{{ loop.index0 * 20 + 3 }}" y="{{ 172 - count * 2.9 }}" width="14" height="{{ count * 2.9 }}" rx="2"/>
+        {% endfor %}
+        {% if chart_id == 'result' %}<line id="result-line" class="marker" x1="0" x2="0" y1="0" y2="172"/>{% endif %}
+        <line class="axis" x1="0" x2="420" y1="172.5" y2="172.5"/>
+        {% for n in [0, 5, 10, 15, 20] %}<text x="{{ n * 20 + 10 }}" y="192" text-anchor="middle">{{ n }}</text>{% endfor %}
+    </svg>
+</figure>

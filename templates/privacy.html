@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Privacy | FOREGRADE{% endblock %}
+{% block description %}What happens to the answers you enter into FOREGRADE: they are used to calculate one estimate and are not saved.{% endblock %}
+{% block content %}
+<article class="shell prose">
+    <h1>Privacy</h1>
+    <p class="lead">There are no accounts, and the app has no database.</p>
+    <h2>Your answers</h2>
+    <p>When you press Get estimate, your 30 answers are sent over HTTPS to the FOREGRADE server, used to calculate one grade and then discarded. The app does not store them.</p>
+    <h2>In your browser</h2>
+    <p>Only your light or dark theme choice is saved, on your own device. FOREGRADE sets no cookies and runs no analytics or advertising scripts.</p>
+    <h2>Hosting</h2>
+    <p>The site is hosted on Vercel, which may keep standard server logs such as IP address, time and page requested. See <a href="https://vercel.com/legal/privacy-policy">Vercel's privacy policy</a>.</p>
+    <h2>A request</h2>
+    <p>Please don't enter details about a real, identifiable person without their permission.</p>
+</article>
+{% endblock %}

@@ -1,10 +1,17 @@
 # FOREGRADE
 
-FOREGRADE is an educational student-performance analytics application. The
-approved frontend is a design prototype and is not yet connected to the
-prediction endpoint. The Flask prediction backend is implemented and provides
-application routes, dataset/data-processing utilities, EDA, and a prediction
-backend for the trained Stage 4 Random Forest pipeline.
+FOREGRADE is a web app that estimates a student's final maths grade (0 to 20)
+from 30 answers about school, family, study habits and daily life, using a
+Random Forest model. It is for learning and exploration only.
+
+**Live site:** https://foregrade.vercel.app/
+
+Built with Flask, scikit-learn, plain HTML, CSS and JavaScript, and hosted on
+Vercel. Pages: `/` (predictor), `/model` (data, accuracy and limits) and
+`/privacy`. To add a public page, add its route in `app.py` and its path to
+`PUBLIC_PATHS`, which builds the sitemap.
+
+On 79 unseen students the model's average error was about 3 marks (R² 0.29).
 
 ## Installation
 
@@ -14,7 +21,7 @@ Use Python 3.10 or newer.
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 Run the Flask application:
@@ -24,7 +31,7 @@ python app.py
 ```
 
 The application is available at `http://127.0.0.1:5000/` and provides `/`,
-`/health`, and `POST /predict`.
+`/model`, `/privacy`, `/health`, and `POST /predict`.
 
 ## Prediction endpoint
 

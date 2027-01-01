@@ -208,3 +208,8 @@ jobs:
           print("Direct and Flask predictions match.")
           print("FOREGRADE model verification passed.")
           PY
+
+      - name: Run tests
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pytest -q
