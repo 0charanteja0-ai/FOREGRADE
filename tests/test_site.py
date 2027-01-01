@@ -83,3 +83,25 @@ def test_published_figures_match_the_dataset():
     assert round(grades.mean(), 1) == 10.4
     metadata = json.loads((ROOT / "models" / "model_metadata.json").read_text())
     assert round(metadata["test_metrics"]["MAE"]) == 3
+
+
+def test_quick_prediction_uses_the_committed_model(client):
+    payload = {
+        "age": 17, "Medu": 4, "Fedu": 4, "studytime": 2, "failures": 0,
+        "schoolsup": "no", "famsup": "yes", "higher": "yes", "goout": 3, "absences": 4,
+    }
+    response = client.post("/predict/quick", json=payload)
+    assert response.status_code == 200
+    assert 0 <= response.get_json()["prediction"] <= 20
+
+    assert client.post("/predict/quick", json={**payload, "sex": "F"}).status_code == 400
+    payload.pop("age")
+    assert client.post("/predict/quick", json=payload).status_code == 400
+
+
+def test_quick_model_matches_its_published_metrics():
+    from src.train_quick import QUICK_METADATA_PATH, train_quick
+
+    published = json.loads(QUICK_METADATA_PATH.read_text())["test_metrics"]
+    _, metrics = train_quick()
+    assert metrics["MAE"] == pytest.approx(published["MAE"], abs=0.05)

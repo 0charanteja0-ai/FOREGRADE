@@ -36,3 +36,4 @@ Thumbs.db
 
 # The deployed model is tracked on purpose
 !models/foregrade_best_model.joblib
+!models/foregrade_quick_model.joblib

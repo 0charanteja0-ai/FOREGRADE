@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}FOREGRADE | Student Grade Prediction with Machine Learning{% endblock %}
-{% block description %}Answer 30 questions about school, family and study habits and get a machine-learning estimate of a final maths grade out of 20. Free, no sign-up.{% endblock %}
+{% block description %}Answer 10 quick questions, or all 30, and get a machine-learning estimate of a final maths grade out of 20. Free, no sign-up.{% endblock %}
 
 {% block head %}
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"FOREGRADE","url":"{{ site_url }}/","applicationCategory":"EducationalApplication","operatingSystem":"Any","description":"Machine-learning student grade estimate for learning and exploration.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
@@ -12,9 +12,9 @@
     <div class="shell hero-grid">
         <div>
             <h1>Estimate a student's final maths grade</h1>
-            <p class="lead">Answer 30 questions about school, family and study habits. A model trained on real student records returns a grade out of 20, and tells you how far off it tends to be.</p>
+            <p class="lead">Answer 10 quick questions about attendance, study habits and support. A model trained on real student records returns a grade out of 20, and tells you how far off it tends to be.</p>
             <div class="actions">
-                <a class="button primary" href="#predict">Predict a grade</a>
+                <a class="button primary" href="#predict">Start with 10 questions</a>
                 <a class="button" href="/model">See how accurate it is</a>
             </div>
             <p class="note">Free, no sign-up. Your answers are not saved.</p>
@@ -31,22 +31,28 @@
     <div class="shell">
         <div class="section-head">
             <h2>Predict a grade</h2>
-            <p>Four short parts. You can go back and change any answer.</p>
+            <p>Choose the quick version, or answer everything for the full model.</p>
         </div>
 
         <noscript><p class="alert">The prediction form needs JavaScript. Please turn it on and reload.</p></noscript>
 
-        <div class="workspace" id="workspace">
+        <div class="modes" role="group" aria-label="Number of questions">
+            <button type="button" data-mode="quick" aria-pressed="true"><strong>Quick</strong><span>10 questions, off by about {{ '%.1f' % quick_test.MAE }} marks</span></button>
+            <button type="button" data-mode="full" aria-pressed="false"><strong>Full</strong><span>30 questions, off by about 3.0 marks</span></button>
+        </div>
+
+        <div class="workspace quick" id="workspace" data-quick="{{ quick|join(' ') }}">
             <ol class="steps" aria-label="Progress">
                 {% for step in steps %}<li data-progress="{{ loop.index0 }}"{% if loop.first %} class="active" aria-current="step"{% endif %}><span>{{ step.short }}</span></li>{% endfor %}
             </ol>
             <form id="prediction-form" novalidate autocomplete="off">
                 <div class="form-bar">
-                    <p id="answered" aria-live="polite">0 of 30 answered</p>
+                    <p id="answered" aria-live="polite">0 of 10 answered</p>
                     <button class="link" type="button" id="sample">Fill with a sample student</button>
                 </div>
-                <progress id="meter" max="30" value="0" aria-label="Questions answered"></progress>
+                <progress id="meter" max="10" value="0" aria-label="Questions answered"></progress>
 
+                <div class="questions">
                 {% for step in steps %}
                 <section class="step" data-step="{{ loop.index0 }}" aria-labelledby="step-{{ loop.index0 }}"{% if not loop.first %} hidden{% endif %}>
                     <h3 id="step-{{ loop.index0 }}" tabindex="-1">{{ step.title }}</h3>
@@ -77,6 +83,7 @@
                     </div>
                 </section>
                 {% endfor %}
+                </div>
 
                 <details class="review" id="review" hidden>
                     <summary>Check your answers</summary>
@@ -101,11 +108,20 @@
             </div>
             <div>
                 {% with chart_id='result' %}{% include "partials/chart.html" %}{% endwith %}
-                <p class="hint">The line is the estimate. The shaded area is 3 marks either side, the model's average error.</p>
+                <p class="hint">The line is the estimate. The shaded area is about the model's average error on either side.</p>
                 <p><strong>Treat this as a rough guide.</strong> It reflects patterns in a small historical dataset, not a student's ability, and should never be the only basis for a decision.</p>
+                <div class="whatif" role="group" aria-labelledby="whatif-title">
+                    <h4 id="whatif-title">What if things were different?</h4>
+                    <div class="whatif-row"><label for="if-absences">Absences</label><input type="range" id="if-absences" data-what="absences" min="0" max="40" step="1"><output for="if-absences"></output></div>
+                    <div class="whatif-row"><label for="if-studytime">Study time</label><input type="range" id="if-studytime" data-what="studytime" min="1" max="4" step="1"><output for="if-studytime"></output></div>
+                    <div class="whatif-row"><label for="if-failures">Past failures</label><input type="range" id="if-failures" data-what="failures" min="0" max="3" step="1"><output for="if-failures"></output></div>
+                    <p class="whatif-out" id="whatif-out" aria-live="polite">Move a slider to see how the estimate reacts.</p>
+                    <p class="hint">This shows how the model responds. It does not prove that changing a habit will change a grade.</p>
+                </div>
                 <div class="actions">
                     <button class="button primary" type="button" id="revise">Change answers</button>
                     <button class="button" type="button" id="print">Print or save as PDF</button>
+                    <button class="button" type="button" id="share">Share this site</button>
                 </div>
             </div>
         </div>
@@ -116,9 +132,9 @@
     <div class="shell">
         <div class="section-head"><h2>How it works</h2></div>
         <ol class="how">
-            <li><h3>You describe one student</h3><p>Thirty answers covering school, family, study habits and daily life. Earlier term grades are deliberately left out, so the estimate does not just repeat them.</p></li>
-            <li><h3>A Random Forest estimates the grade</h3><p>The model was trained on 316 student records and tested on 79 it had never seen.</p></li>
-            <li><h3>You read it with its margin</h3><p>On those 79 students it was off by about 3 marks on average. Guessing the class average was off by about 3.6.</p></li>
+            <li><h3>You describe one student</h3><p>Ten quick answers, or thirty for the full picture. Earlier term grades are deliberately left out, so the estimate does not just repeat them.</p></li>
+            <li><h3>A Random Forest estimates the grade</h3><p>Each model was trained on 316 student records and tested on 79 it had never seen.</p></li>
+            <li><h3>You read it with its margin</h3><p>On those 79 students the full model was off by about 3 marks on average, the quick one by about {{ '%.1f' % quick_test.MAE }}. Guessing the class average was off by about 3.6.</p></li>
         </ol>
     </div>
 </section>

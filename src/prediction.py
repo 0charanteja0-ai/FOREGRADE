@@ -20,6 +20,12 @@ FEATURE_COLUMNS = (
     "Walc", "health", "absences",
 )
 
+QUICK_MODEL_PATH = PROJECT_ROOT / "models" / "foregrade_quick_model.joblib"
+QUICK_COLUMNS = (
+    "age", "Medu", "Fedu", "studytime", "failures", "schoolsup", "famsup",
+    "higher", "goout", "absences",
+)
+
 FORBIDDEN_COLUMNS = frozenset(("G1", "G2", "G3"))
 
 NUMERIC_RANGES = {
@@ -97,7 +103,7 @@ def load_model(model_path=DEFAULT_MODEL_PATH):
     return model
 
 
-def _validate_payload(payload: Mapping) -> dict:
+def _validate_payload(payload: Mapping, columns=FEATURE_COLUMNS) -> dict:
     if not isinstance(payload, Mapping):
         raise InvalidPredictionInput("Prediction input must be a JSON object.")
 
@@ -108,7 +114,7 @@ def _validate_payload(payload: Mapping) -> dict:
             f"Forbidden leakage columns are not accepted: {', '.join(sorted(forbidden))}"
         )
 
-    expected = set(FEATURE_COLUMNS)
+    expected = set(columns)
     missing = expected.difference(supplied)
     extra = supplied.difference(expected)
     if missing:
@@ -121,7 +127,7 @@ def _validate_payload(payload: Mapping) -> dict:
         )
 
     validated = {}
-    for column in FEATURE_COLUMNS:
+    for column in columns:
         value = payload[column]
         if column in NUMERIC_RANGES:
             if isinstance(value, bool) or not isinstance(value, numbers.Real):
@@ -157,22 +163,24 @@ def _validate_payload(payload: Mapping) -> dict:
     return validated
 
 
-def build_prediction_frame(payload: Mapping) -> pd.DataFrame:
+def build_prediction_frame(payload: Mapping, columns=FEATURE_COLUMNS) -> pd.DataFrame:
     """Validate input and build a one-row DataFrame in pipeline feature order."""
-    validated = _validate_payload(payload)
-    return pd.DataFrame([validated], columns=FEATURE_COLUMNS)
+    validated = _validate_payload(payload, columns)
+    return pd.DataFrame([validated], columns=columns)
 
 
 def predict_grade(
     payload: Mapping,
     *,
     model_loader: Callable = load_model,
+    columns=FEATURE_COLUMNS,
+    model_path=DEFAULT_MODEL_PATH,
 ) -> float:
     """Validate input, load the configured pipeline, and return G3 as a float."""
-    frame = build_prediction_frame(payload)
+    frame = build_prediction_frame(payload, columns)
 
     try:
-        model = model_loader(DEFAULT_MODEL_PATH)
+        model = model_loader(model_path)
     except (ModelUnavailableError, ModelLoadError):
         raise
     except Exception as exc:

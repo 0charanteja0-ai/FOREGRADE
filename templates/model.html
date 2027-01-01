@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}The Model: Data, Accuracy and Limits | FOREGRADE{% endblock %}
-{% block description %}How the FOREGRADE Random Forest was trained on the UCI Student Performance dataset, how accurate it is on unseen students, and what it should not be used for.{% endblock %}
+{% block description %}How the FOREGRADE Random Forest models were trained on the UCI Student Performance dataset, how accurate it is on unseen students, and what it should not be used for.{% endblock %}
 {% block content %}
 <article class="shell prose">
     <h1>The model, its accuracy and its limits</h1>
@@ -18,16 +18,27 @@
             <tr><th scope="row">R² (higher is better, 1 is perfect)</th><td>{{ '%.2f' % test.R2 }}</td><td>{{ '%.2f' % baseline.R2 }}</td></tr>
         </tbody>
     </table></div>
-    <p>An R² of {{ '%.2f' % test.R2 }} means most of the difference between students is not explained by these 30 answers.</p>
+    <p>An R² of {{ '%.2f' % test.R2 }} means most of the difference between students is not explained by these answers.</p>
 
-    <h2>What it relies on most</h2>
+    <h2>The quick 10-question model</h2>
+    <p>It asks about age, both parents' education, study time, past failures, school and family support, university plans, going out and absences. It leaves out sex, relationship status, alcohol use and health.</p>
+    <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Measure</th><th scope="col">Quick (10)</th><th scope="col">Full (30)</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">Average error (MAE)</th><td>{{ '%.2f' % quick_test.MAE }} marks</td><td>{{ '%.2f' % test.MAE }} marks</td></tr>
+            <tr><th scope="row">R²</th><td>{{ '%.2f' % quick_test.R2 }}</td><td>{{ '%.2f' % test.R2 }}</td></tr>
+        </tbody>
+    </table></div>
+    <p>A few question sets were compared on the same small test group, so treat the quick model's figures as slightly optimistic.</p>
+
+    <h2>What the full model relies on most</h2>
     {% include "partials/factors.html" %}
     <p>These are feature importance scores from the trained forest. They are not evidence of cause and effect.</p>
 
     <h2>Limits</h2>
     <ul>
         <li>The data is small, old and from two schools in one country. It may not apply to you.</li>
-        <li>Inputs include sex, health, alcohol use and relationship status. A model can pick up unfair patterns from fields like these.</li>
+        <li>The full model's inputs include sex, health, alcohol use and relationship status. A model can pick up unfair patterns from fields like these.</li>
         <li>Do not use an estimate to grade, rank, admit or discipline anyone.</li>
     </ul>
     <p><a class="button primary" href="/#predict">Predict a grade</a></p>

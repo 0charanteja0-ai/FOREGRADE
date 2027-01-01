@@ -1,0 +1,19 @@
+{
+  "feature_columns": [
+    "age",
+    "Medu",
+    "Fedu",
+    "studytime",
+    "failures",
+    "schoolsup",
+    "famsup",
+    "higher",
+    "goout",
+    "absences"
+  ],
+  "test_metrics": {
+    "MAE": 3.221886157933859,
+    "RMSE": 3.96102822302777,
+    "R2": 0.2348349955741239
+  }
+}

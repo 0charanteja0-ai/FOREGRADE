@@ -1,8 +1,7 @@
 # FOREGRADE
 
 FOREGRADE is a web app that estimates a student's final maths grade (0 to 20)
-from 30 answers about school, family, study habits and daily life, using a
-Random Forest model. It is for learning and exploration only.
+from 10 quick questions, or all 30, using Random Forest models. It is for learning and exploration only.
 
 **Live site:** https://foregrade.vercel.app/
 
@@ -31,7 +30,9 @@ python app.py
 ```
 
 The application is available at `http://127.0.0.1:5000/` and provides `/`,
-`/model`, `/privacy`, `/health`, and `POST /predict`.
+`/model`, `/privacy`, `/health`, `POST /predict` (30 features) and `POST /predict/quick` (10 features).
+
+Retrain the quick model with `python -m src.train_quick`.
 
 ## Prediction endpoint
 

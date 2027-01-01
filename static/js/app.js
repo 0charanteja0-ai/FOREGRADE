@@ -41,6 +41,13 @@
     var fields = Array.from(form.querySelectorAll("[data-field]"));
     var current = 0;
     var requestId = 0;
+    var mode = "quick";
+    var lastPayload = null;
+    var lastGrade = 0;
+    var margin = 3;
+    var timer = null;
+    var quickNames = $("workspace").dataset.quick.split(" ");
+    var studyLabels = ["Under 2 h", "2 to 5 h", "5 to 10 h", "Over 10 h"];
     var numericChoices = ["age", "Medu", "Fedu", "traveltime", "studytime", "failures",
         "famrel", "freetime", "goout", "Dalc", "Walc", "health", "absences"];
     var sample = {
@@ -72,14 +79,22 @@
         error.hidden = !message;
         field.classList.toggle("invalid", Boolean(message));
     }
+    function active() {
+        return fields.filter(function (field) {
+            return mode === "full" || quickNames.indexOf(field.dataset.field) > -1;
+        });
+    }
     function count() {
-        var done = fields.filter(function (field) { return !problem(field); }).length;
+        var list = active();
+        var done = list.filter(function (field) { return !problem(field); }).length;
+        $("meter").max = list.length;
         $("meter").value = done;
-        $("answered").textContent = done + " of " + fields.length + " answered";
+        $("answered").textContent = done + " of " + list.length + " answered";
     }
     function validate(index) {
         var first = null;
-        steps[index].querySelectorAll("[data-field]").forEach(function (field) {
+        var list = mode === "quick" ? active() : Array.from(steps[index].querySelectorAll("[data-field]"));
+        list.forEach(function (field) {
             var message = problem(field);
             mark(field, message);
             if (message && !first) first = field;
@@ -118,9 +133,14 @@
         $("review").hidden = !last;
         $("form-error").hidden = true;
         if (last) buildReview();
+        if (mode === "quick") {
+            steps.forEach(function (step) { step.hidden = false; });
+            $("back").hidden = $("next").hidden = $("review").hidden = true;
+            $("send").hidden = false;
+        }
         if (moveFocus) {
             $("workspace").scrollIntoView();
-            steps[current].querySelector("h3").focus({ preventScroll: true });
+            if (mode === "full") steps[current].querySelector("h3").focus({ preventScroll: true });
         }
     }
     function clearResult() {
@@ -132,12 +152,12 @@
         if (field && field.classList.contains("invalid")) mark(field, problem(field));
         clearResult();
         count();
-        if (current === steps.length - 1) buildReview();
+        if (mode === "full" && current === steps.length - 1) buildReview();
     }
     form.addEventListener("input", changed);
     form.addEventListener("change", changed);
     form.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" && event.target.tagName === "INPUT" && current < steps.length - 1) {
+        if (event.key === "Enter" && event.target.tagName === "INPUT" && mode === "full" && current < steps.length - 1) {
             event.preventDefault();
             $("next").click();
         }
@@ -161,7 +181,35 @@
         fields.forEach(function (field) { mark(field, ""); });
         clearResult();
         count();
-        show(steps.length - 1, true);
+        show(mode === "full" ? steps.length - 1 : 0, true);
+    });
+    function setMode(next) {
+        mode = next;
+        document.querySelectorAll("[data-mode]").forEach(function (button) {
+            button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+        });
+        $("workspace").classList.toggle("quick", mode === "quick");
+        fields.forEach(function (field) {
+            mark(field, "");
+            field.classList.toggle("skipped", mode === "quick" && quickNames.indexOf(field.dataset.field) < 0);
+        });
+        clearResult();
+        count();
+        show(0, false);
+    }
+    document.querySelectorAll("[data-mode]").forEach(function (button) {
+        button.addEventListener("click", function () { setMode(button.dataset.mode); });
+    });
+    $("share").addEventListener("click", async function () {
+        var url = location.origin + "/";
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: "FOREGRADE", url: url });
+            } else {
+                await navigator.clipboard.writeText(url);
+                $("share").textContent = "Link copied";
+            }
+        } catch (e) { /* the visitor closed the share sheet */ }
     });
     $("revise").addEventListener("click", function () {
         $("result").hidden = true;
@@ -169,33 +217,92 @@
     });
     $("print").addEventListener("click", function () { window.print(); });
 
-    function showResult(grade) {
+    function draw(grade) {
         var x = grade * 20 + 10;
-        $("result-value").textContent = grade.toFixed(1);
-        $("result-summary").textContent = "Give or take about 3 marks (roughly " + Math.max(0, grade - 3).toFixed(0) +
-            " to " + Math.min(20, grade + 3).toFixed(0) + "), and some students land further off. The dataset average is 10.4 and a pass is 10.";
+        var left = Math.max(0, x - margin * 20);
         $("result-line").setAttribute("x1", x);
         $("result-line").setAttribute("x2", x);
-        var left = Math.max(0, x - 60);
         $("result-band").setAttribute("x", left);
-        $("result-band").setAttribute("width", Math.min(420, x + 60) - left);
+        $("result-band").setAttribute("width", Math.min(420, x + margin * 20) - left);
+    }
+    function describe(name, amount) {
+        if (name === "studytime") return studyLabels[amount - 1];
+        return name === "failures" && amount === 3 ? "3+" : String(amount);
+    }
+    function showResult(grade) {
+        lastGrade = grade;
+        margin = mode === "quick" ? 3.2 : 3;
+        $("result-value").textContent = grade.toFixed(1);
+        $("result-summary").textContent = "Give or take about 3 marks (roughly " + Math.max(0, grade - margin).toFixed(0) +
+            " to " + Math.min(20, grade + margin).toFixed(0) + "), and some students land further off. The dataset average is 10.4 and a pass is 10.";
+        document.querySelectorAll("[data-what]").forEach(function (slider) {
+            var name = slider.dataset.what;
+            if (name === "absences") slider.max = Math.max(40, lastPayload.absences);
+            slider.value = lastPayload[name];
+            slider.nextElementSibling.textContent = describe(name, lastPayload[name]);
+            slider.setAttribute("aria-valuetext", describe(name, lastPayload[name]));
+        });
+        $("whatif-out").textContent = "Move a slider to see how the estimate reacts.";
+        draw(grade);
         $("result").hidden = false;
         $("result-heading").focus({ preventScroll: true });
         $("result").scrollIntoView();
     }
 
+    async function ask(payload) {
+        var response = await fetch(mode === "quick" ? "/predict/quick" : "/predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        var data = await response.json().catch(function () { return {}; });
+        if (!response.ok) {
+            throw new Error((data.error && data.error.message) || "The estimate could not be calculated. Please try again.");
+        }
+        if (typeof data.prediction !== "number" || !Number.isFinite(data.prediction)) {
+            throw new Error("The server sent an unexpected reply. Please try again.");
+        }
+        return data.prediction;
+    }
+
+    document.querySelectorAll("[data-what]").forEach(function (slider) {
+        slider.addEventListener("input", function () {
+            var name = slider.dataset.what;
+            var label = describe(name, Number(slider.value));
+            slider.nextElementSibling.textContent = label;
+            slider.setAttribute("aria-valuetext", label);
+            var id = ++requestId;
+            clearTimeout(timer);
+            timer = setTimeout(async function () {
+                var payload = Object.assign({}, lastPayload);
+                document.querySelectorAll("[data-what]").forEach(function (other) {
+                    payload[other.dataset.what] = Number(other.value);
+                });
+                try {
+                    var grade = await ask(payload);
+                    if (id !== requestId) return;
+                    var change = grade - lastGrade;
+                    $("whatif-out").textContent = "New estimate " + grade.toFixed(1) + " (" +
+                        (Math.abs(change) < 0.05 ? "no change" : (change > 0 ? "up " : "down ") + Math.abs(change).toFixed(1)) + ")";
+                    draw(grade);
+                } catch (error) {
+                    if (id === requestId) $("whatif-out").textContent = "Could not update the estimate. Move the slider to try again.";
+                }
+            }, 350);
+        });
+    });
+
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
-        for (var i = 0; i < steps.length; i += 1) {
-            if (steps[i].querySelector("[data-field]") &&
-                Array.from(steps[i].querySelectorAll("[data-field]")).some(problem)) {
-                show(i, true);
-                validate(i);
-                return;
-            }
+        var bad = active().find(problem);
+        if (bad) {
+            var index = steps.indexOf(bad.closest(".step"));
+            if (mode === "full") show(index, true);
+            validate(index);
+            return;
         }
         var payload = {};
-        fields.forEach(function (field) {
+        active().forEach(function (field) {
             var name = field.dataset.field;
             payload[name] = numericChoices.indexOf(name) > -1 ? Number(value(name)) : value(name);
         });
@@ -205,19 +312,10 @@
         button.textContent = "Calculating…";
         $("form-error").hidden = true;
         try {
-            var response = await fetch("/predict", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: JSON.stringify(payload)
-            });
-            var data = await response.json().catch(function () { return {}; });
-            if (!response.ok) {
-                throw new Error((data.error && data.error.message) || "The estimate could not be calculated. Please try again.");
-            }
-            if (typeof data.prediction !== "number" || !Number.isFinite(data.prediction)) {
-                throw new Error("The server sent an unexpected reply. Please try again.");
-            }
-            if (id === requestId) showResult(data.prediction);
+            var grade = await ask(payload);
+            if (id !== requestId) return;
+            lastPayload = payload;
+            showResult(grade);
         } catch (error) {
             $("form-error").textContent = error instanceof TypeError
                 ? "Could not reach the server. Check your connection and try again."
@@ -229,6 +327,5 @@
         }
     });
 
-    count();
-    show(0, false);
+    setMode("quick");
 })();

@@ -11,6 +11,9 @@ from src.prediction import (
     ModelUnavailableError,
     PredictionExecutionError,
     DEFAULT_MODEL_PATH,
+    FEATURE_COLUMNS,
+    QUICK_COLUMNS,
+    QUICK_MODEL_PATH,
     load_model,
     predict_grade,
 )
@@ -87,14 +90,21 @@ def create_app(model_loader=None):
     def too_large(_error):
         return _error_response(413, "payload_too_large", "The request is too large.")
 
-    def get_model():
-        if "model" not in model_cache:
-            model_cache["model"] = loader(DEFAULT_MODEL_PATH)
-        return model_cache["model"]
+    quick_metadata = json.loads(
+        (PROJECT_ROOT / "models" / "quick_model_metadata.json").read_text(encoding="utf-8")
+    )
+
+    def get_model(path):
+        if path not in model_cache:
+            model_cache[path] = loader(path)
+        return model_cache[path]
 
     @application.route("/")
     def home():
-        return render_template("index.html", steps=FORM_STEPS)
+        return render_template(
+            "index.html", steps=FORM_STEPS, quick=QUICK_COLUMNS,
+            quick_test=quick_metadata["test_metrics"],
+        )
 
     @application.route("/model")
     def model_card():
@@ -102,6 +112,7 @@ def create_app(model_loader=None):
             "model.html",
             test=metadata["test_metrics"],
             baseline=metadata["baseline_test_metrics"],
+            quick_test=quick_metadata["test_metrics"],
         )
 
     @application.route("/privacy")
@@ -139,6 +150,13 @@ Sitemap: https://foregrade.vercel.app/sitemap.xml
 
     @application.route("/predict", methods=["POST"])
     def predict():
+        return estimate(FEATURE_COLUMNS, DEFAULT_MODEL_PATH)
+
+    @application.route("/predict/quick", methods=["POST"])
+    def predict_quick():
+        return estimate(QUICK_COLUMNS, QUICK_MODEL_PATH)
+
+    def estimate(columns, model_path):
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
             return _error_response(
@@ -146,7 +164,9 @@ Sitemap: https://foregrade.vercel.app/sitemap.xml
             )
 
         try:
-            prediction = predict_grade(payload, model_loader=lambda _path: get_model())
+            prediction = predict_grade(
+                payload, model_loader=get_model, columns=columns, model_path=model_path
+            )
             return jsonify({"prediction": prediction})
         except InvalidPredictionInput as exc:
             return _error_response(400, "invalid_input", str(exc))
